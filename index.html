@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitcoin Power Law Corridor (2010 - 2050)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        bitcoin: '#F7931A',
+                        darkBg: '#050811',
+                        cardBg: '#0f172a',
+                        accentGreen: '#10B981',
+                        accentRed: '#EF4444',
+                        accentCyan: '#06B6D4'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #050811;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #050811;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-50 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-bitcoin p-2 rounded-lg text-white shadow-lg shadow-bitcoin/20">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M23.638 14.093c-.45-1.819-1.399-2.99-3.044-3.445 1.45-.715 2.235-1.74 1.74-3.737-.565-2.264-2.542-3.23-5.347-3.69l1.096-4.394-2.67-.665-1.067 4.283c-.703-.175-1.423-.34-2.131-.504l1.076-4.316-2.671-.665-1.096 4.394c-.58-.132-1.15-.26-1.706-.393l.004-.014-3.685-.92-.71 2.853s1.982.454 1.94.482c1.082.27 1.6.983 1.558 1.55l-1.56 6.25c.094.024.215.058.349.112l-.352-.088-2.187 8.77c-.132.327-.468.818-1.223.632.027.04-1.94-.484-1.94-.484l-1.32 3.047 3.477.867c.646.162 1.28.33 1.905.49l-1.106 4.44 2.67.666 1.097-4.399c.728.198 1.436.381 2.128.558l-1.095 4.394 2.67.666 1.107-4.44c4.564.862 7.994.515 9.444-3.61 1.168-3.322-.057-5.234-2.458-6.482 1.748-.403 3.06-1.543 3.483-3.898zm-6.074-5.26c.404 1.62-.777 2.484-2.393 2.887l-1.218.303 1.612-6.47c1.616-.4 2.798.397 2.399 2.28zm1.21 4.867c.368 1.482-.93 2.28-2.547 2.685l-1.42.355 1.472-5.912 1.422-.354c1.61-.403 2.704.422 2.073 3.226z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold bg-gradient-to-r from-bitcoin via-amber-400 to-yellow-200 bg-clip-text text-transparent">
+                        Bitcoin Power Law Simulator & Backtester
+                    </h1>
+                    <p class="text-xs text-slate-400">ตัวทดสอบและคำนวณสมการฟิสิกส์เครือข่าย Bitcoin (2010 - 2050)</p>
+                </div>
+            </div>
+            <!-- Live Indicator Panel -->
+            <div class="flex items-center gap-3 text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5">
+                <span class="flex h-2 w-2 relative">
+                    <span id="live-pulse" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span id="live-dot" class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span class="text-slate-300">สถานะราคา: <strong id="connection-status" class="text-slate-100">กำลังเชื่อมต่อ API...</strong></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-7xl mx-auto w-full p-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Controls, Backtester, Predictor -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+            
+            <!-- Quick Dashboard Values -->
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-cardBg border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="text-xs text-slate-400 flex items-center gap-1">
+                            ราคาจริงแบบ Realtime
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        </div>
+                        <div id="live-price-usd" class="text-2xl font-bold text-bitcoin mt-1">$-,--</div>
+                    </div>
+                    <div id="live-price-deviation" class="text-[10px] text-slate-400 mt-2">
+                        กำลังตรวจสอบข้อมูล...
+                    </div>
+                </div>
+                <div class="bg-cardBg border border-slate-800 rounded-xl p-4">
+                    <div class="text-xs text-slate-400">มูลค่ากลางตามแบบจำลอง</div>
+                    <div id="fair-value-today" class="text-2xl font-bold text-accentCyan mt-1">$-,--</div>
+                    <div class="text-xs text-slate-500 mt-1">ณ วันปัจจุบัน (อิงตามเวลาจริง)</div>
+                </div>
+            </div>
+
+            <!-- Backtest Scorecard -->
+            <div class="bg-cardBg border border-slate-800 rounded-xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-base font-semibold text-slate-200 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        คะแนนความแม่นยำย้อนหลัง
+                    </h2>
+                    <span id="backtest-badge" class="bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold px-2 py-0.5 rounded text-xs">
+                        100%
+                    </span>
+                </div>
+                <p class="text-[11px] text-slate-400 mb-4 leading-relaxed">
+                    เปรียบเทียบจุดสูงสุด/ต่ำสุดประวัติศาสตร์จริงกับกรอบแบบจำลองปัจจุบันของคุณ:
+                </p>
+
+                <!-- Milestones List -->
+                <div id="milestones-container" class="space-y-1.5 max-h-[160px] overflow-y-auto pr-1 text-xs">
+                    <!-- Dynamic generation -->
+                </div>
+            </div>
+
+            <!-- Interactive Parameters -->
+            <div class="bg-cardBg border border-slate-800 rounded-xl p-5 shadow-xl">
+                <h2 class="text-base font-semibold text-slate-200 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-bitcoin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                    ตั้งค่าพารามิเตอร์โมเดล (Power Law)
+                </h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">ค่าชี้กำลัง Exponent (Slope A):</span>
+                            <span id="slope-val" class="font-bold text-bitcoin">5.82</span>
+                        </div>
+                        <input id="slope-slider" type="range" min="5.0" max="6.5" step="0.01" value="5.82" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-bitcoin">
+                        <p class="text-[10px] text-slate-500 mt-0.5">มาตรฐานทางฟิสิกส์ระบุว่าอัตราการโตของระบบอยู่ที่ ~5.82</p>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">ค่าคงที่ Intercept (B):</span>
+                            <span id="intercept-val" class="font-bold text-bitcoin">-17.015</span>
+                        </div>
+                        <input id="intercept-slider" type="range" min="-19.5" max="-15.0" step="0.005" value="-17.015" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-bitcoin">
+                    </div>
+
+                    <!-- Custom Offsets for Customization -->
+                    <div class="grid grid-cols-2 gap-4 pt-2 border-t border-slate-800/60">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">กรอบล่าง (Floor):</span>
+                                <span id="floor-offset-val" class="text-accentGreen font-semibold">-0.30</span>
+                            </div>
+                            <input id="floor-offset-slider" type="range" min="-0.8" max="-0.1" step="0.01" value="-0.30" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-accentGreen">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">กรอบบน (Ceiling):</span>
+                                <span id="ceil-offset-val" class="text-accentRed font-semibold">0.35</span>
+                            </div>
+                            <input id="ceil-offset-slider" type="range" min="0.1" max="1.0" step="0.01" value="0.35" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-accentRed">
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-800">
+                        <label class="block text-xs text-slate-400 mb-1.5">สเกลแสดงผลกราฟ:</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-log" class="bg-bitcoin text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-xs transition duration-200">
+                                Logarithmic Scale (เส้นตรง)
+                            </button>
+                            <button id="btn-linear" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3 py-1.5 rounded-lg text-xs transition duration-200">
+                                Linear Scale (เส้นโค้ง)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">อัตราแลกเปลี่ยน (THB / USD):</span>
+                            <span class="font-bold text-slate-300">฿ <input id="ex-rate" type="number" value="36.5" class="w-12 bg-transparent text-right focus:outline-none focus:border-b focus:border-bitcoin"></span>
+                        </div>
+                    </div>
+                    
+                    <button id="btn-reset" class="w-full bg-slate-900 border border-slate-800 hover:border-slate-700 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs py-1.5 rounded-lg transition">
+                        รีเซ็ตเป็นค่ามาตรฐาน (ในหนังสือ)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Future Price Predictor (Dual Input Mode) -->
+            <div class="bg-cardBg border border-slate-800 rounded-xl p-5 shadow-xl">
+                <h2 class="text-base font-semibold text-slate-200 mb-3 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-accentCyan" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    เครื่องพยากรณ์ราคา (ระบุวันที่/จำนวนวัน)
+                </h2>
+                <p class="text-xs text-slate-400 mb-4">ระบุวันที่ หรือจำนวนวันสะสมเพื่อตรวจสอบราคาเป้าหมายในอนาคต</p>
+                
+                <div class="space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">ระบุด้วย "วันที่":</label>
+                            <input id="predict-date" type="date" min="2010-01-01" max="2050-12-31" value="2030-01-01" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-bitcoin">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">ระบุด้วย "จำนวนวัน":</label>
+                            <input id="predict-days" type="number" min="365" max="20000" value="7668" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-bitcoin">
+                        </div>
+                    </div>
+                    
+                    <div id="prediction-output" class="bg-slate-950 p-4 rounded-lg border border-slate-800/80 space-y-2">
+                        <div class="text-center pb-2 border-b border-slate-900">
+                            <span id="pred-days-count" class="text-[11px] text-slate-500">วันสะสมนับตั้งแต่ Genesis Block</span>
+                        </div>
+                        
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-accentRed flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-accentRed inline-block"></span>
+                                ขอบล่าง (Floor):
+                            </span>
+                            <div class="text-right">
+                                <div id="pred-floor-usd" class="font-semibold text-slate-200">$0</div>
+                                <div id="pred-floor-thb" class="text-[10px] text-slate-400">฿0</div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-accentCyan flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-accentCyan inline-block"></span>
+                                ราคากลาง (Fair Value):
+                            </span>
+                            <div class="text-right">
+                                <div id="pred-fair-usd" class="font-bold text-accentCyan text-sm">$0</div>
+                                <div id="pred-fair-thb" class="text-[10px] text-slate-400 font-semibold">฿0</div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-accentGreen flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-accentGreen inline-block"></span>
+                                ขอบบน (Ceiling):
+                            </span>
+                            <div class="text-right">
+                                <div id="pred-ceil-usd" class="font-semibold text-slate-200">$0</div>
+                                <div id="pred-ceil-thb" class="text-[10px] text-slate-400">฿0</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Column: Visualizer Plot -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- Plot Container -->
+            <div class="bg-cardBg border border-slate-800 rounded-xl p-5 shadow-xl flex-grow flex flex-col min-h-[450px] sm:min-h-[550px]">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-200 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-bitcoin animate-pulse"></span>
+                            กราฟความสัมพันธ์ทางคณิตศาสตร์ (2010 - 2050)
+                        </h2>
+                        <p class="text-xs text-slate-400">ตรวจสอบจุดประวัติศาสตร์และราคาเป้าหมายในอนาคต</p>
+                    </div>
+                    <!-- Range Selector Toggle -->
+                    <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800 text-[11px] font-semibold">
+                        <button id="range-full" class="bg-bitcoin text-slate-950 px-3 py-1 rounded transition duration-150">
+                            ประวัติศาสตร์เต็ม (2010-2050)
+                        </button>
+                        <button id="range-modern" class="text-slate-400 hover:text-slate-200 px-3 py-1 rounded transition duration-150">
+                            ช่วงเวลากลาง (2023-2050)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Canvas Grid -->
+                <div class="relative flex-grow h-[380px] sm:h-[450px] w-full">
+                    <canvas id="powerLawChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Explainer text cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-cardBg border border-slate-800 rounded-xl p-4">
+                    <h3 class="text-xs font-semibold text-bitcoin mb-2 uppercase tracking-wider">🔬 การตรวจสอบกับหลักการฟิสิกส์ (The Physics of Bitcoin)</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        จากการตรวจสอบข้อมูลย้อนหลังตั้งแต่ปี 2011 พบว่าราคาของ Bitcoin เป็นไปตามสมการ <strong>$\text{Price} = 10^{B} \cdot \text{Days}^{A}$</strong> อย่างน่าทึ่ง ค่าเฉลี่ย Exponent ในอดีตอยู่ที่ <strong>5.80 ถึง 5.90</strong> และจุดตัดอยู่ที่ <strong>-17.0 ถึง -17.5</strong> การที่วัฏจักรหมี (Bear Markets) ไม่เคยหลุดเส้นรับล่าง บ่งชี้ว่าระบบเติบโตจากรากฐานผู้ใช้จริง (Metcalfe's Law) ไม่ใช่การเก็งกำไรไร้ทิศทาง
+                    </p>
+                </div>
+                <div class="bg-cardBg border border-slate-800 rounded-xl p-4">
+                    <h3 class="text-xs font-semibold text-accentCyan mb-2 uppercase tracking-wider">📊 ข้อมูลอดีตกับความผันผวนชะลอตัว (Dampened Volatility)</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        หากปรับกราฟเป็น <strong>Logarithmic Scale</strong> คุณจะพบว่าในจุด Peak ยุคแรก (ปี 2011) ราคาเคยล้นทะลุขอบบนขึ้นไปชั่วคราว สิ่งนี้ในทางฟิสิกส์เรียกว่า <em>"Infantile Volatility"</em> หรือความผันผวนในวัยแรกเริ่ม แต่เมื่อเครือข่ายมีขนาดมวล (Mass) และผู้ขุดหนาแน่นขึ้น (Self-Organized Criticality) ราคาจึงเริ่มเคลื่อนที่อยู่ในกรอบที่มั่นคงมากยิ่งขึ้น
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-slate-800/80 bg-slate-950 py-4 text-center text-xs text-slate-500">
+        <p>สร้างโดยอิงตามงานวิจัยหนังสือ "The Physics of Bitcoin" ของ Giovanni Santostasi • อัปเดตราคาตลาดแบบ Real-time ดึงผ่าน Coinbase API</p>
+    </footer>
+
+    <script>
+        // --- CONSTANTS & CONFIGS ---
+        const GENESIS_DATE = new Date('2009-01-03');
+        
+        // Default Parameters from the Book
+        const DEFAULT_SLOPE = 5.82;
+        const DEFAULT_INTERCEPT = -17.015;
+        const DEFAULT_FLOOR_OFFSET = -0.30;
+        const DEFAULT_CEILING_OFFSET = 0.35;
+
+        // Landmark Historical Milestones for Backtesting
+        const MILESTONES = [
+            { name: "2011 Cycle Peak", date: "2011-06-08", days: 886, price: 31, type: "peak" },
+            { name: "2011 Cycle Bottom", date: "2011-11-18", days: 1049, price: 2, type: "bottom" },
+            { name: "2013 Cycle Peak", date: "2013-11-29", days: 1791, price: 1150, type: "peak" },
+            { name: "2015 Cycle Bottom", date: "2015-01-14", days: 2202, price: 170, type: "bottom" },
+            { name: "2017 Cycle Peak", date: "2017-12-17", days: 3270, price: 19600, type: "peak" },
+            { name: "2018 Cycle Bottom", date: "2018-12-15", days: 3633, price: 3120, type: "bottom" },
+            { name: "2021 Cycle Peak", date: "2021-11-10", days: 4694, price: 69000, type: "peak" },
+            { name: "2022 Cycle Bottom", date: "2022-11-21", days: 5070, price: 15500, type: "bottom" },
+            { name: "2024 Cycle High", date: "2024-03-14", days: 5549, price: 73700, type: "peak" }
+        ];
+        
+        // State variables
+        let currentSlope = DEFAULT_SLOPE;
+        let currentIntercept = DEFAULT_INTERCEPT;
+        let currentFloorOffset = DEFAULT_FLOOR_OFFSET;
+        let currentCeilingOffset = DEFAULT_CEILING_OFFSET;
+        
+        let scaleType = 'logarithmic'; // 'logarithmic' or 'linear'
+        let timeRange = 'full'; // 'full' (2010-2050) or 'modern' (2023-2050)
+        let chartInstance = null;
+        let livePriceUSD = null; 
+
+        // DOM elements
+        const slopeSlider = document.getElementById('slope-slider');
+        const slopeVal = document.getElementById('slope-val');
+        const interceptSlider = document.getElementById('intercept-slider');
+        const interceptVal = document.getElementById('intercept-val');
+        const floorOffsetSlider = document.getElementById('floor-offset-slider');
+        const floorOffsetVal = document.getElementById('floor-offset-val');
+        const ceilOffsetSlider = document.getElementById('ceil-offset-slider');
+        const ceilOffsetVal = document.getElementById('ceil-offset-val');
+        
+        const exRateInput = document.getElementById('ex-rate');
+        const btnLog = document.getElementById('btn-log');
+        const btnLinear = document.getElementById('btn-linear');
+        const btnReset = document.getElementById('btn-reset');
+        
+        const rangeFullBtn = document.getElementById('range-full');
+        const rangeModernBtn = document.getElementById('range-modern');
+        
+        const predictDateInput = document.getElementById('predict-date');
+        const predictDaysInput = document.getElementById('predict-days');
+        const predDaysCount = document.getElementById('pred-days-count');
+        const predFloorUsd = document.getElementById('pred-floor-usd');
+        const predFloorThb = document.getElementById('pred-floor-thb');
+        const predFairUsd = document.getElementById('pred-fair-usd');
+        const predFairThb = document.getElementById('pred-fair-thb');
+        const predCeilUsd = document.getElementById('pred-ceil-usd');
+        const predCeilThb = document.getElementById('pred-ceil-thb');
+        const fairValueTodayElement = document.getElementById('fair-value-today');
+
+        const livePriceUsdEl = document.getElementById('live-price-usd');
+        const livePriceDeviationEl = document.getElementById('live-price-deviation');
+        const connectionStatusEl = document.getElementById('connection-status');
+        const livePulse = document.getElementById('live-pulse');
+        const liveDot = document.getElementById('live-dot');
+        const milestonesContainer = document.getElementById('milestones-container');
+        const backtestBadge = document.getElementById('backtest-badge');
+
+        // --- MATH FUNCTIONS ---
+        function getDaysSinceGenesis(date) {
+            const targetDate = new Date(date);
+            const diffTime = targetDate - GENESIS_DATE;
+            return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        }
+
+        function getDateFromDays(days) {
+            const resultDate = new Date(GENESIS_DATE);
+            resultDate.setDate(resultDate.getDate() + days);
+            return resultDate.toISOString().split('T')[0];
+        }
+
+        function calculatePrice(days, slope, intercept, offset = 0) {
+            if (days <= 0) return 0;
+            const logDays = Math.log10(days);
+            const logPrice = (slope * logDays) + intercept + offset;
+            return Math.pow(10, logPrice);
+        }
+
+        function formatCurrencyUSD(value) {
+            if (value >= 1000000) {
+                return '$' + (value / 1000000).toFixed(2) + 'M';
+            }
+            return '$' + Math.round(value).toLocaleString();
+        }
+
+        function formatCurrencyTHB(value) {
+            if (value >= 10000000) {
+                return '฿' + (value / 1000000).toFixed(2) + 'M';
+            }
+            return '฿' + Math.round(value).toLocaleString();
+        }
+
+        // --- COINBASE REAL-TIME PRICE ---
+        async function fetchRealtimePrice() {
+            try {
+                const response = await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot');
+                if (!response.ok) throw new Error('API failed');
+                const data = await response.json();
+                if (data && data.data && data.data.amount) {
+                    livePriceUSD = parseFloat(data.data.amount);
+                    livePriceUsdEl.textContent = formatCurrencyUSD(livePriceUSD);
+                    
+                    connectionStatusEl.textContent = "เชื่อมต่อสำเร็จ (อัปเดตทุก 30 วินาที)";
+                    connectionStatusEl.className = "text-emerald-400 font-semibold";
+                    livePulse.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75";
+                    liveDot.className = "relative inline-flex rounded-full h-2 w-2 bg-emerald-500";
+                    
+                    updateDeviationUI();
+                    renderChart();
+                }
+            } catch (error) {
+                console.error("Error fetching live price:", error);
+                connectionStatusEl.textContent = "ใช้ข้อมูลจำลอง (การเชื่อมต่อล้มเหลว)";
+                connectionStatusEl.className = "text-amber-500 font-semibold";
+                livePulse.className = "";
+                liveDot.className = "relative inline-flex rounded-full h-2 w-2 bg-amber-500";
+                
+                if (livePriceUSD === null) {
+                    livePriceUSD = 70000; 
+                    livePriceUsdEl.textContent = formatCurrencyUSD(livePriceUSD);
+                    updateDeviationUI();
+                }
+            }
+        }
+
+        function updateDeviationUI() {
+            if (!livePriceUSD) return;
+            const currentDays = getDaysSinceGenesis(new Date());
+            const currentFair = calculatePrice(currentDays, currentSlope, currentIntercept);
+            const deviationPercent = ((livePriceUSD - currentFair) / currentFair) * 100;
+            
+            let statusText = '';
+            if (deviationPercent > 15) {
+                statusText = `<span class="text-accentRed">▲ สูงกว่าค่าทางคณิตศาสตร์ ${deviationPercent.toFixed(1)}% (ตลาดร้อนแรง)</span>`;
+            } else if (deviationPercent < -15) {
+                statusText = `<span class="text-accentGreen">▼ ต่ำกว่าค่าทางคณิตศาสตร์ ${Math.abs(deviationPercent).toFixed(1)}% (เป็นโซนสะสมที่ดี)</span>`;
+            } else {
+                statusText = `<span class="text-accentCyan">● เบี่ยงเบนเพียง ${deviationPercent.toFixed(1)}% (อยู่ในสมดุลตามธรรมชาติ)</span>`;
+            }
+            livePriceDeviationEl.innerHTML = statusText;
+            fairValueTodayElement.textContent = formatCurrencyUSD(currentFair);
+        }
+
+        // --- BACKTEST LOGIC ---
+        function performBacktest() {
+            let passCount = 0;
+            milestonesContainer.innerHTML = '';
+
+            MILESTONES.forEach(m => {
+                const fair = calculatePrice(m.days, currentSlope, currentIntercept);
+                const floor = calculatePrice(m.days, currentSlope, currentIntercept, currentFloorOffset);
+                const ceiling = calculatePrice(m.days, currentSlope, currentIntercept, currentCeilingOffset);
+                
+                const isPassed = (m.price >= floor && m.price <= ceiling);
+                if (isPassed) passCount++;
+
+                const row = document.createElement('div');
+                row.className = `flex justify-between items-center p-1.5 rounded ${isPassed ? 'bg-slate-900/60' : 'bg-red-950/20 border border-red-900/30'}`;
+                
+                const typeIcon = m.type === 'peak' ? '🔴 Peak' : '🟢 Bottom';
+                const statusIcon = isPassed 
+                    ? '<span class="text-emerald-400 font-bold">✓ ผ่าน</span>' 
+                    : '<span class="text-red-400 font-bold">✗ หลุดกรอบ</span>';
+
+                row.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="font-semibold text-slate-200">${m.name}</span>
+                        <span class="text-[10px] text-slate-400">${m.date} | ราคาจริง: ${formatCurrencyUSD(m.price)}</span>
+                    </div>
+                    <div class="text-right">
+                        <div>${statusIcon}</div>
+                        <div class="text-[10px] text-slate-500">กรอบ: ${formatCurrencyUSD(floor)} - ${formatCurrencyUSD(ceiling)}</div>
+                    </div>
+                `;
+                milestonesContainer.appendChild(row);
+            });
+
+            const accuracy = Math.round((passCount / MILESTONES.length) * 100);
+            backtestBadge.textContent = `${accuracy}% (${passCount}/${MILESTONES.length})`;
+            if (accuracy === 100) {
+                backtestBadge.className = "bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold px-2 py-0.5 rounded text-xs";
+            } else if (accuracy >= 70) {
+                backtestBadge.className = "bg-amber-950 text-amber-400 border border-amber-800 font-bold px-2 py-0.5 rounded text-xs";
+            } else {
+                backtestBadge.className = "bg-red-950 text-red-400 border border-red-800 font-bold px-2 py-0.5 rounded text-xs";
+            }
+        }
+
+        // --- CHART GENERATION DATA ---
+        function generateChartData() {
+            const dataPoints = [];
+            const startYear = timeRange === 'full' ? 2010 : 2023;
+            const endYear = 2050;
+            
+            // Adjust step interval to maintain smooth performance
+            const yearStep = timeRange === 'full' ? 1 : 1; 
+            const quarterCount = timeRange === 'full' ? 2 : 4; // Lower resolution for wider range to keep Chart.js blazing fast
+
+            for (let year = startYear; year <= endYear; year += yearStep) {
+                for (let q = 0; q < quarterCount; q++) {
+                    const month = q * (12 / quarterCount);
+                    const date = new Date(year, month, 1);
+                    const days = getDaysSinceGenesis(date);
+                    
+                    const fair = calculatePrice(days, currentSlope, currentIntercept);
+                    const floor = calculatePrice(days, currentSlope, currentIntercept, currentFloorOffset);
+                    const ceiling = calculatePrice(days, currentSlope, currentIntercept, currentCeilingOffset);
+                    
+                    dataPoints.push({
+                        label: `${year}-${String(month + 1).padStart(2, '0')}`,
+                        days: days,
+                        fair: fair,
+                        floor: floor,
+                        ceiling: ceiling
+                    });
+                }
+            }
+            return dataPoints;
+        }
+
+        // --- RENDERING CHART ---
+        function renderChart() {
+            const chartDataPoints = generateChartData();
+            const labels = chartDataPoints.map(p => p.label);
+            const fairData = chartDataPoints.map(p => p.fair);
+            const floorData = chartDataPoints.map(p => p.floor);
+            const ceilingData = chartDataPoints.map(p => p.ceiling);
+
+            // Mapping milestone markers onto chart indexes
+            const landmarkDatasets = [];
+            
+            MILESTONES.forEach(m => {
+                const milestoneYear = new Date(m.date).getFullYear();
+                if (timeRange === 'modern' && milestoneYear < 2023) return; // Skip old milestones in modern view
+
+                // Find closest label index
+                const milestoneMonth = new Date(m.date).getMonth() + 1;
+                let closestIndex = -1;
+                let minDiff = Infinity;
+
+                labels.forEach((label, idx) => {
+                    const [lblYear, lblMonth] = label.split('-').map(Number);
+                    const diff = Math.abs((lblYear * 12 + lblMonth) - (milestoneYear * 12 + milestoneMonth));
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        closestIndex = idx;
+                    }
+                });
+
+                if (closestIndex !== -1 && minDiff < 6) { // Ensure alignment within 6 months tolerance
+                    landmarkDatasets.push({
+                        index: closestIndex,
+                        price: m.price,
+                        name: m.name,
+                        type: m.type
+                    });
+                }
+            });
+
+            // Set up real-time live price marker
+            const today = new Date();
+            let liveIndex = -1;
+            if (timeRange === 'full' || today.getFullYear() >= 2023) {
+                let minLiveDiff = Infinity;
+                labels.forEach((label, idx) => {
+                    const [lblYear, lblMonth] = label.split('-').map(Number);
+                    const diff = Math.abs((lblYear * 12 + lblMonth) - (today.getFullYear() * 12 + (today.getMonth() + 1)));
+                    if (diff < minLiveDiff) {
+                        minLiveDiff = diff;
+                        liveIndex = idx;
+                    }
+                });
+            }
+
+            const ctx = document.getElementById('powerLawChart').getContext('2d');
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            // Standard datasets for bounds
+            const datasets = [
+                {
+                    label: 'เพดานราคา (Ceiling / Bubble)',
+                    data: ceilingData,
+                    borderColor: '#EF4444',
+                    borderWidth: 1.5,
+                    borderDash: [5, 5],
+                    backgroundColor: 'transparent',
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
+                    tension: 0.1
+                },
+                {
+                    label: 'มูลค่ายุติธรรม (Fair Value)',
+                    data: fairData,
+                    borderColor: '#06B6D4',
+                    borderWidth: 2,
+                    backgroundColor: 'transparent',
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
+                    tension: 0.1
+                },
+                {
+                    label: 'ราคาพื้นฐาน (Floor / Support)',
+                    data: floorData,
+                    borderColor: '#10B981',
+                    borderWidth: 1.5,
+                    borderDash: [5, 5],
+                    backgroundColor: 'transparent',
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
+                    tension: 0.1
+                }
+            ];
+
+            // Add Milestone point mappings to chart
+            if (landmarkDatasets.length > 0) {
+                datasets.push({
+                    label: 'จุดสูงสุด/ต่ำสุดประวัติศาสตร์',
+                    data: labels.map((_, idx) => {
+                        const marker = landmarkDatasets.find(d => d.index === idx);
+                        return marker ? marker.price : null;
+                    }),
+                    borderColor: '#94A3B8',
+                    backgroundColor: labels.map((_, idx) => {
+                        const marker = landmarkDatasets.find(d => d.index === idx);
+                        if (!marker) return 'transparent';
+                        return marker.type === 'peak' ? '#EF4444' : '#10B981';
+                    }),
+                    pointRadius: 6,
+                    pointHoverRadius: 8,
+                    pointStyle: labels.map((_, idx) => {
+                        const marker = landmarkDatasets.find(d => d.index === idx);
+                        if (!marker) return 'circle';
+                        return marker.type === 'peak' ? 'triangle' : 'rectRot';
+                    }),
+                    showLine: false
+                });
+            }
+
+            // Real-time market point on chart
+            if (livePriceUSD && liveIndex !== -1) {
+                datasets.push({
+                    label: `ราคาตลาดปัจจุบัน ($${Math.round(livePriceUSD).toLocaleString()})`,
+                    data: labels.map((_, idx) => idx === liveIndex ? livePriceUSD : null),
+                    borderColor: '#F7931A',
+                    backgroundColor: '#F7931A',
+                    pointRadius: 8,
+                    pointHoverRadius: 10,
+                    showLine: false
+                });
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: '#94A3B8',
+                                font: { size: 10 },
+                                usePointStyle: true,
+                                padding: 12
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleColor: '#F8FAFC',
+                            bodyColor: '#E2E8F0',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function(context) {
+                                    if (context.raw === null) return null;
+                                    let label = context.dataset.label || '';
+                                    if (label.indexOf('(') !== -1) {
+                                        label = label.split('(')[0].trim();
+                                    }
+                                    return label + ': ' + new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#1e293b' },
+                            ticks: {
+                                color: '#94A3B8',
+                                maxTicksLimit: timeRange === 'full' ? 15 : 10,
+                                font: { size: 10 }
+                            }
+                        },
+                        y: {
+                            type: scaleType,
+                            grid: { color: '#1e293b' },
+                            min: timeRange === 'full' ? 0.5 : 10000,
+                            ticks: {
+                                color: '#94A3B8',
+                                font: { size: 10 },
+                                callback: function(value) {
+                                    if (value >= 1) return '$' + Math.round(value).toLocaleString();
+                                    return '$' + value.toFixed(2);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- UPDATE SIMULATOR & PREDICTOR (Dual Binding) ---
+        function updatePredictions(source) {
+            let days = 0;
+            const exchangeRate = parseFloat(exRateInput.value) || 36.5;
+
+            if (source === 'date') {
+                const dateVal = predictDateInput.value;
+                days = getDaysSinceGenesis(dateVal);
+                predictDaysInput.value = days;
+            } else {
+                days = parseInt(predictDaysInput.value) || 1;
+                predictDateInput.value = getDateFromDays(days);
+            }
+            
+            predDaysCount.textContent = `วันที่ ${days.toLocaleString()} นับจากบล็อกปฐมกาล`;
+
+            // Core model math calculations
+            const fair = calculatePrice(days, currentSlope, currentIntercept);
+            const floor = calculatePrice(days, currentSlope, currentIntercept, currentFloorOffset);
+            const ceiling = calculatePrice(days, currentSlope, currentIntercept, currentCeilingOffset);
+
+            // Print USD
+            predFloorUsd.textContent = formatCurrencyUSD(floor);
+            predFairUsd.textContent = formatCurrencyUSD(fair);
+            predCeilUsd.textContent = formatCurrencyUSD(ceiling);
+
+            // Print THB
+            predFloorThb.textContent = formatCurrencyTHB(floor * exchangeRate);
+            predFairThb.textContent = formatCurrencyTHB(fair * exchangeRate);
+            predCeilThb.textContent = formatCurrencyTHB(ceiling * exchangeRate);
+
+            // Perform backtest verification based on current adjustments
+            performBacktest();
+            updateDeviationUI();
+        }
+
+        // --- INTERACTIVE EVENT LISTENERS ---
+        slopeSlider.addEventListener('input', (e) => {
+            currentSlope = parseFloat(e.target.value);
+            slopeVal.textContent = currentSlope.toFixed(2);
+            updatePredictions('date');
+            renderChart();
+        });
+
+        interceptSlider.addEventListener('input', (e) => {
+            currentIntercept = parseFloat(e.target.value);
+            interceptVal.textContent = currentIntercept.toFixed(3);
+            updatePredictions('date');
+            renderChart();
+        });
+
+        floorOffsetSlider.addEventListener('input', (e) => {
+            currentFloorOffset = parseFloat(e.target.value);
+            floorOffsetVal.textContent = currentFloorOffset.toFixed(2);
+            updatePredictions('date');
+            renderChart();
+        });
+
+        ceilOffsetSlider.addEventListener('input', (e) => {
+            currentCeilingOffset = parseFloat(e.target.value);
+            ceilOffsetVal.textContent = currentCeilingOffset.toFixed(2);
+            updatePredictions('date');
+            renderChart();
+        });
+
+        exRateInput.addEventListener('input', () => updatePredictions('date'));
+        predictDateInput.addEventListener('change', () => updatePredictions('date'));
+        predictDaysInput.addEventListener('input', () => updatePredictions('days'));
+
+        btnLog.addEventListener('click', () => {
+            scaleType = 'logarithmic';
+            btnLog.className = "bg-bitcoin text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-xs transition duration-200";
+            btnLinear.className = "bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3 py-1.5 rounded-lg text-xs transition duration-200";
+            renderChart();
+        });
+
+        btnLinear.addEventListener('click', () => {
+            scaleType = 'linear';
+            btnLinear.className = "bg-bitcoin text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-xs transition duration-200";
+            btnLog.className = "bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3 py-1.5 rounded-lg text-xs transition duration-200";
+            renderChart();
+        });
+
+        rangeFullBtn.addEventListener('click', () => {
+            timeRange = 'full';
+            rangeFullBtn.className = "bg-bitcoin text-slate-950 px-3 py-1 rounded transition duration-150";
+            rangeModernBtn.className = "text-slate-400 hover:text-slate-200 px-3 py-1 rounded transition duration-150";
+            renderChart();
+        });
+
+        rangeModernBtn.addEventListener('click', () => {
+            timeRange = 'modern';
+            rangeModernBtn.className = "bg-bitcoin text-slate-950 px-3 py-1 rounded transition duration-150";
+            rangeFullBtn.className = "text-slate-400 hover:text-slate-200 px-3 py-1 rounded transition duration-150";
+            renderChart();
+        });
+
+        btnReset.addEventListener('click', () => {
+            currentSlope = DEFAULT_SLOPE;
+            currentIntercept = DEFAULT_INTERCEPT;
+            currentFloorOffset = DEFAULT_FLOOR_OFFSET;
+            currentCeilingOffset = DEFAULT_CEILING_OFFSET;
+
+            slopeSlider.value = DEFAULT_SLOPE;
+            slopeVal.textContent = DEFAULT_SLOPE;
+            interceptSlider.value = DEFAULT_INTERCEPT;
+            interceptVal.textContent = DEFAULT_INTERCEPT;
+            floorOffsetSlider.value = DEFAULT_FLOOR_OFFSET;
+            floorOffsetVal.textContent = DEFAULT_FLOOR_OFFSET.toFixed(2);
+            ceilOffsetSlider.value = DEFAULT_CEILING_OFFSET;
+            ceilOffsetVal.textContent = DEFAULT_CEILING_OFFSET.toFixed(2);
+
+            updatePredictions('date');
+            renderChart();
+        });
+
+        // App Initializer
+        window.addEventListener('DOMContentLoaded', () => {
+            updatePredictions('date');
+            fetchRealtimePrice();
+            setInterval(fetchRealtimePrice, 30000);
+        });
+    </script>
+</body>
+</html>
